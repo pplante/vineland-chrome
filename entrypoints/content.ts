@@ -27,17 +27,44 @@ export default defineContentScript({
       return false;
     }
 
-    function getRadioByValue(value: string): HTMLInputElement | null {
-      return document.querySelector(
-        `mat-radio-group input.mdc-radio__native-control[value="${value}"]`,
+    function getRadioByIndex(index: number): HTMLInputElement | null {
+      const inputs = document.querySelectorAll<HTMLInputElement>(
+        'mat-radio-group input.mdc-radio__native-control',
       );
+      return inputs[index] ?? null;
     }
 
-    function selectRadio(value: '0' | '1' | '2'): boolean {
-      const input = getRadioByValue(value);
+    function selectRadio(index: number): boolean {
+      const input = getRadioByIndex(index);
       if (!input) return false;
       if (!input.checked) input.click();
       return true;
+    }
+
+    const HINT_MARKER = 'data-vineland-hint';
+
+    function renderHints(): void {
+      const buttons = document.querySelectorAll<HTMLElement>(
+        'mat-radio-group mat-radio-button',
+      );
+      buttons.forEach((btn, i) => {
+        const key = i + 1;
+        if (key > 9) return;
+        if (btn.querySelector(`[${HINT_MARKER}]`)) return;
+        const hint = document.createElement('div');
+        hint.setAttribute(HINT_MARKER, '');
+        hint.textContent = String(key);
+        hint.style.cssText = [
+          'text-align:center',
+          'font-size:11px',
+          'font-weight:600',
+          'color:#666',
+          'margin-top:2px',
+          'pointer-events:none',
+          'user-select:none',
+        ].join(';');
+        btn.appendChild(hint);
+      });
     }
 
     function getEstimatedCheckbox(): HTMLInputElement | null {
@@ -107,8 +134,8 @@ export default defineContentScript({
 
       const key = e.key.toLowerCase();
 
-      if (key === '0' || key === '1' || key === '2') {
-        if (selectRadio(key)) {
+      if (key === '1' || key === '2' || key === '3') {
+        if (selectRadio(Number(key) - 1)) {
           e.preventDefault();
           scheduleFocusNext();
         }
@@ -147,6 +174,8 @@ export default defineContentScript({
 
       if (isSectionBreak()) {
         getNextButton()?.focus();
+      } else {
+        renderHints();
       }
     }
 
