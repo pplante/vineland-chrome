@@ -16,7 +16,8 @@
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "wxt": "^0.20.27"
+    "wxt": "^0.20.27",
+    "@webext-core/isolated-element": "1.1.4"
   },
   "allowScripts": {
     "esbuild@0.27.7": true,

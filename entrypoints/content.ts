@@ -1,5 +1,5 @@
 export default defineContentScript({
-  matches: ['https://example.com/*'],
+  matches: ['https://qosa.pearsonassessments.com/*'],
   main() {
     console.log('[Vineland Helper] content script active');
 
