@@ -134,9 +134,13 @@ export default defineContentScript({
 
     function computePageState(): string {
       const radioGroup = document.querySelector('mat-radio-group');
-      const qid =
-        radioGroup?.getAttribute('data-qid') ??
-        (getAnswerInputs()[0]?.getAttribute('data-qid') ?? '');
+      const firstAnswer = getAnswerInputs()[0];
+      // data-qid sits on the mat-checkbox wrapper, not the input.
+      const answerQid =
+        firstAnswer?.closest('mat-checkbox')?.getAttribute('data-qid') ??
+        firstAnswer?.getAttribute('data-qid') ??
+        '';
+      const qid = radioGroup?.getAttribute('data-qid') ?? answerQid;
       const matrixId =
         document.querySelector('form-matrix')?.id ?? '';
       return `${hasQuestion()}:${qid}:${matrixId}`;
