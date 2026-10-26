@@ -27,49 +27,75 @@ export default defineContentScript({
       return false;
     }
 
-    function getRadioByIndex(index: number): HTMLInputElement | null {
-      const inputs = document.querySelectorAll<HTMLInputElement>(
+    function getAnswerInputs(): HTMLInputElement[] {
+      const radios = document.querySelectorAll<HTMLInputElement>(
         'mat-radio-group input.mdc-radio__native-control',
       );
-      return inputs[index] ?? null;
+      if (radios.length > 0) return Array.from(radios);
+      // Conners-style single-select rendered as checkboxes. Estimated boxes
+      // live inside form-matrix, so exclude those.
+      const all = document.querySelectorAll<HTMLInputElement>(
+        'form-checkbox input.mdc-checkbox__native-control',
+      );
+      return Array.from(all).filter((el) => !el.closest('form-matrix'));
     }
 
-    function selectRadio(index: number): boolean {
-      const input = getRadioByIndex(index);
-      if (!input) return false;
-      if (!input.checked) input.click();
+    function selectAnswer(index: number): boolean {
+      const inputs = getAnswerInputs();
+      const target = inputs[index];
+      if (!target) return false;
+      if (target.checked) return true;
+      const isCheckbox = target.type.toLowerCase() === 'checkbox';
+      if (isCheckbox) {
+        for (const el of inputs) {
+          if (el !== target && el.checked) el.click();
+        }
+      }
+      if (!target.checked) target.click();
       return true;
     }
 
     const HINT_MARKER = 'data-vineland-hint';
 
+    function addHint(host: HTMLElement, key: number): void {
+      if (host.querySelector(`[${HINT_MARKER}]`)) return;
+      const hint = document.createElement('div');
+      hint.setAttribute(HINT_MARKER, '');
+      hint.textContent = String(key);
+      hint.style.cssText = [
+        'text-align:center',
+        'font-size:11px',
+        'font-weight:600',
+        'color:#666',
+        'margin-top:2px',
+        'pointer-events:none',
+        'user-select:none',
+      ].join(';');
+      host.appendChild(hint);
+    }
+
     function renderHints(): void {
-      const buttons = document.querySelectorAll<HTMLElement>(
+      const radioBtns = document.querySelectorAll<HTMLElement>(
         'mat-radio-group mat-radio-button',
       );
-      buttons.forEach((btn, i) => {
-        const key = i + 1;
-        if (key > 9) return;
-        if (btn.querySelector(`[${HINT_MARKER}]`)) return;
-        const hint = document.createElement('div');
-        hint.setAttribute(HINT_MARKER, '');
-        hint.textContent = String(key);
-        hint.style.cssText = [
-          'text-align:center',
-          'font-size:11px',
-          'font-weight:600',
-          'color:#666',
-          'margin-top:2px',
-          'pointer-events:none',
-          'user-select:none',
-        ].join(';');
-        btn.appendChild(hint);
+      radioBtns.forEach((btn, i) => {
+        if (i + 1 > 9) return;
+        addHint(btn, i + 1);
       });
+      // Hints for checkbox answers (radios are covered above). Matched
+      // by index to survive DOM nesting.
+      if (radioBtns.length === 0) {
+        const inputs = getAnswerInputs();
+        inputs.slice(0, 9).forEach((input, i) => {
+          const host = input.closest('mat-checkbox') as HTMLElement | null;
+          if (host) addHint(host, i + 1);
+        });
+      }
     }
 
     function getEstimatedCheckbox(): HTMLInputElement | null {
       return document.querySelector(
-        'form-checkbox input.mdc-checkbox__native-control',
+        'form-matrix form-checkbox input.mdc-checkbox__native-control',
       );
     }
 
@@ -98,7 +124,8 @@ export default defineContentScript({
     const getBackButton = () => findNavButton('back');
 
     function hasQuestion(): boolean {
-      return document.querySelector('mat-radio-group') !== null;
+      if (document.querySelector('mat-radio-group') !== null) return true;
+      return getAnswerInputs().length > 0;
     }
 
     function isSectionBreak(): boolean {
@@ -107,7 +134,9 @@ export default defineContentScript({
 
     function computePageState(): string {
       const radioGroup = document.querySelector('mat-radio-group');
-      const qid = radioGroup?.getAttribute('data-qid') ?? '';
+      const qid =
+        radioGroup?.getAttribute('data-qid') ??
+        (getAnswerInputs()[0]?.getAttribute('data-qid') ?? '');
       const matrixId =
         document.querySelector('form-matrix')?.id ?? '';
       return `${hasQuestion()}:${qid}:${matrixId}`;
@@ -134,8 +163,8 @@ export default defineContentScript({
 
       const key = e.key.toLowerCase();
 
-      if (key === '1' || key === '2' || key === '3') {
-        if (selectRadio(Number(key) - 1)) {
+      if (key >= '1' && key <= '9') {
+        if (selectAnswer(Number(key) - 1)) {
           e.preventDefault();
           scheduleFocusNext();
         }
