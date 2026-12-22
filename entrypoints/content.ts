@@ -3,7 +3,7 @@ export default defineContentScript({
   main() {
     console.log('[Vineland Helper] content script active');
 
-    let focusNextTimer: ReturnType<typeof setTimeout> | null = null;
+    let nextClickTimer: ReturnType<typeof setTimeout> | null = null;
     let lastPageState = '';
     let navDebounce: ReturnType<typeof setTimeout> | null = null;
 
@@ -146,18 +146,18 @@ export default defineContentScript({
       return `${hasQuestion()}:${qid}:${matrixId}`;
     }
 
-    function cancelFocusNext(): void {
-      if (focusNextTimer !== null) {
-        clearTimeout(focusNextTimer);
-        focusNextTimer = null;
+    function cancelNextClick(): void {
+      if (nextClickTimer !== null) {
+        clearTimeout(nextClickTimer);
+        nextClickTimer = null;
       }
     }
 
-    function scheduleFocusNext(): void {
-      cancelFocusNext();
-      focusNextTimer = setTimeout(() => {
-        focusNextTimer = null;
-        getNextButton()?.focus();
+    function scheduleNextClick(): void {
+      cancelNextClick();
+      nextClickTimer = setTimeout(() => {
+        nextClickTimer = null;
+        getNextButton()?.click();
       }, 400);
     }
 
@@ -170,7 +170,7 @@ export default defineContentScript({
       if (key >= '1' && key <= '9') {
         if (selectAnswer(Number(key) - 1)) {
           e.preventDefault();
-          scheduleFocusNext();
+          scheduleNextClick();
         }
         return;
       }
@@ -200,7 +200,7 @@ export default defineContentScript({
     }
 
     function handleNavigation(): void {
-      cancelFocusNext();
+      cancelNextClick();
       const state = computePageState();
       if (state === lastPageState) return;
       lastPageState = state;
